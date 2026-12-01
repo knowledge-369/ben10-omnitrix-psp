@@ -1,0 +1,64 @@
+name: Gerar APK Android (Godot)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            'platform-tools' 'build-tools;35.0.1' 'platforms;android-35'
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname 'CN=Android Debug,O=Android,C=US'
+          fi
+
+      - name: Instalar Godot 4.7.2 e templates Android oficiais
+        run: |
+          BASE='https://github.com/godotengine/godot/releases/download/4.7.2-stable'
+          curl -fsSL --retry 3 "$BASE/Godot_v4.7.2-stable_linux.x86_64.zip" -o /tmp/editor.zip
+          unzip -q /tmp/editor.zip -d /tmp
+          sudo install -m 755 /tmp/Godot_v4.7.2-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL --retry 3 "$BASE/Godot_v4.7.2-stable_export_templates.tpz" -o /tmp/templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          unzip -j -q /tmp/templates.tpz \
+            'templates/android_debug.apk' 'templates/android_release.apk' \
+            -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+
+      - name: Validar projeto e importar modelos 3D
+        run: |
+          godot --headless --editor --path . --import --quit
+          godot --headless --path . --script res://tests/test_game.gd
+
+      - name: Configurar exportacao Android
+        run: godot --headless --editor --path . --script res://ci/configurar_android.gd
+
+      - name: Gerar APK instalavel
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug Android build/Ben10_Omnitrix_Arena_Android.apk
+          test -s build/Ben10_Omnitrix_Arena_Android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ben10_Omnitrix_Arena_Android_APK
+          path: build/Ben10_Omnitrix_Arena_Android.apk
+          if-no-files-found: error
+
