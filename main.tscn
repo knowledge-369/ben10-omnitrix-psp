@@ -1,7 +1,15 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1_game"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_chao"]
+size = Vector3(60.0, 0.5, 60.0)
 
 [node name="Ben10OmnitrixArena" type="Node3D"]
 script = ExtResource("1_game")
 
+[node name="ChaoFisico" type="StaticBody3D" parent="."]
+
+[node name="Colisao" type="CollisionShape3D" parent="ChaoFisico"]
+position = Vector3(0, -0.25, 0)
+shape = SubResource("BoxShape3D_chao")
